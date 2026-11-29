@@ -24,13 +24,6 @@
             <h2><span class="step">1</span>닉네임 조회</h2>
             <label for="nick">닉네임</label>
             <input id="nick" type="text" autocomplete="off" placeholder="게임 닉네임" />
-            <label for="count">최근 판수</label>
-            <select id="count">
-              <option value="5">5판</option>
-              <option value="10" selected>10판</option>
-              <option value="15">15판</option>
-              <option value="20">20판</option>
-            </select>
             <div class="btns">
               <button id="go" class="primary">조회해서 미리보기</button>
               <button id="demo" type="button">예시</button>
@@ -62,6 +55,33 @@
               <option value="h">오른쪽</option>
               <option value="v">아래</option>
             </select>
+            <label>최근 순위 칸수 <b id="gridOut" class="gout"></b></label>
+            <div class="range">
+              <span>가로</span>
+              <input
+                id="cols"
+                type="range"
+                min="1"
+                max="5"
+                step="1"
+                value="5"
+                aria-label="가로 칸수"
+              />
+              <b id="colsOut"></b>
+            </div>
+            <div class="range">
+              <span>세로</span>
+              <input
+                id="rows"
+                type="range"
+                min="1"
+                max="4"
+                step="1"
+                value="2"
+                aria-label="세로 칸수"
+              />
+              <b id="rowsOut"></b>
+            </div>
           </section>
 
           <section class="panel">

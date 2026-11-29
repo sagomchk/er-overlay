@@ -57,8 +57,8 @@
     ["score", "점수"],
     ["recent", "최근 순위"],
     ["rank", "랭킹"],
-    ["next", "다음 티어까지"],
     ["eter", "이터니티까지"],
+    ["next", "다음 티어까지"],
     ["daily", "일일 점수 변화"],
     ["season", "남은 시즌 기간"],
     ["refresh", "다음 갱신까지"],
@@ -76,7 +76,8 @@
   let curNick = ""; // 링크에 적힌 닉네임 (조회 결과가 없을 때만 표시)
   let lastV = null; // 마지막으로 그린 데이터
   let nextAt = 0; // 다음 갱신 시각
-  let shown = MAX_COUNT; // 최근 순위를 몇 판까지 보여줄지
+  let shown = MAX_COUNT; // 최근 순위를 몇 판까지 보여줄지 (= 가로 × 세로 칸수)
+  let cols = 5; // 최근 순위 가로 칸수
 
   // ===== 공통 도구 =====
 
@@ -119,24 +120,41 @@
   }
 
   // 다음 티어(디비전 포함)까지 필요한 점수. cut = 300위 점수, dcut = 1000위 점수.
+  // from = 지금 구간의 시작 점수 (게이지 계산용). 데미갓·이터니티는 미스릴 시작부터 재요.
   function nextOf(mmr, rank, cut, dcut) {
+    const mythril = TIERS[TIERS.length - 1][1];
     if (mmr >= TOP.min && rank && rank <= TOP.eternity) return { top: true };
     if (mmr >= TOP.min && rank && rank <= TOP.demigod) {
-      return toRank(mmr, cut, TOP.eternity, "이터니티");
+      return { ...toRank(mmr, cut, TOP.eternity, "이터니티"), from: mythril };
     }
     let i = 0;
     TIERS.forEach((e, j) => {
       if (mmr >= e[1]) i = j;
     });
     const t = TIERS[i];
+    let from = t[1];
     if (t[2]) {
       const d = Math.min(3, Math.floor((mmr - t[1]) / t[2]));
-      if (d < 3) return { n: t[0] + " " + DIV[d + 1], need: t[1] + (d + 1) * t[2] - mmr, rk: 0 };
+      from = t[1] + d * t[2];
+      if (d < 3) return { n: t[0] + " " + DIV[d + 1], need: from + t[2] - mmr, rk: 0, from };
     }
     const nx = TIERS[i + 1];
-    if (nx) return { n: nx[0] + (nx[2] ? " IV" : ""), need: nx[1] - mmr, rk: 0 };
-    return toRank(mmr, dcut, TOP.demigod, "데미갓");
+    if (nx) return { n: nx[0] + (nx[2] ? " IV" : ""), need: nx[1] - mmr, rk: 0, from };
+    return { ...toRank(mmr, dcut, TOP.demigod, "데미갓"), from: mythril };
   }
+
+  // 다음 티어까지 게이지: 지금 구간에서 얼마나 왔는지 막대 + "OO까지" + 남은 점수
+  function nextHtml(mmr, rank, cut, dcut) {
+    const nx = nextOf(mmr, rank, cut, dcut);
+    if (nx.top) return gauge(1, "이터니티까지", "0 RP");
+    const span = mmr + nx.need - nx.from;
+    const p = span > 0 ? Math.max(0, Math.min(1, (mmr - nx.from) / span)) : 1;
+    return gauge(p, nx.n + "까지", needText(nx));
+  }
+
+  const gauge = (p, label, value) =>
+    `<div class="bar"><div style="width:${(p * 100).toFixed(2)}%"></div></div>` +
+    `<div class="tx"><span>${esc(label)}</span><span>${esc(value)}</span></div>`;
 
   const needText = (nx) =>
     nx.rk && nx.need === 0 ? `순위 ${fmt(nx.rk)}위 이내` : `${fmt(nx.need)} RP`;
@@ -229,34 +247,32 @@
       head += `<span class="score">${dl}</span>`;
     }
 
-    // 다음 티어까지 · 이터니티까지
+    // 이터니티까지
     let s = "";
-    if (!nod) {
-      if (on.next) {
-        const nx = nextOf(v.mmr, v.rank, v.cut, v.dcut);
-        s += nx.top ? row("이터니티까지", "0 RP") : row(nx.n + "까지", needText(nx));
-      }
-      if (on.eter) {
-        s +=
-          t.k === "eternity"
-            ? row("이터니티까지", "0 RP")
-            : row("이터니티까지", needText(toRank(v.mmr, v.cut, TOP.eternity, "")));
-      }
+    if (!nod && on.eter) {
+      s +=
+        t.k === "eternity"
+          ? row("이터니티까지", "0 RP")
+          : row("이터니티까지", needText(toRank(v.mmr, v.cut, TOP.eternity, "")));
     }
     const info =
       head || s ? `<div class="info">${head}${s ? `<div class="stats">${s}</div>` : ""}</div>` : "";
 
-    // 남은 시즌 기간: 아이콘·정보 묶음 아래 진행 막대
-    const sea = on.season ? `<div class="sea cd">${seasonHtml(v.start, v.end)}</div>` : "";
+    // 아이콘·정보 묶음 아래 막대: 다음 티어까지 게이지, 남은 시즌 기간
+    let sea = "";
+    if (!nod && on.next) {
+      sea += `<div class="sea nt">${nextHtml(v.mmr, v.rank, v.cut, v.dcut)}</div>`;
+    }
+    if (on.season) sea += `<div class="sea cd">${seasonHtml(v.start, v.end)}</div>`;
 
-    // 최근 순위 칩 (5개씩 줄바꿈)
+    // 최근 순위 칩 (가로 칸수마다 줄바꿈)
     const rec = nod ? [] : (v.recent || []).slice(0, shown);
     const n = rec.length;
     let chips = "";
     if (on.recent && n) {
-      const cols = `repeat(${Math.min(n, 5)},${layout === "v" ? "1fr" : "34px"})`;
+      const tpl = `repeat(${Math.min(n, cols)},${layout === "v" ? "1fr" : "34px"})`;
       const items = rec.map((r) => `<span class="chip ${chipCls(r)}">${r}</span>`).join("");
-      chips = `<div class="chips" style="grid-template-columns:${cols}">${items}</div>`;
+      chips = `<div class="chips" style="grid-template-columns:${tpl}">${items}</div>`;
     }
 
     if (!em && !info && !chips && !sea) {
@@ -275,6 +291,28 @@
     const html = ovHtml(w);
     $("#prev").innerHTML = html;
     $("#live").innerHTML = html;
+    fitChips($("#prev"));
+    fitChips($("#live"));
+  }
+
+  // 오른쪽 배치일 때 최근 순위 칩을 왼쪽 정보 묶음 높이에 맞춰 키워요 (34~60px).
+  function fitChips(root) {
+    const blk = root.querySelector(".ov:not(.v) > .blk");
+    const chips = root.querySelector(".ov:not(.v) > .chips");
+    if (!blk || !chips) return;
+    const n = chips.children.length;
+    const rows = Math.ceil(n / cols);
+    const gap = 5;
+    const size = Math.floor((blk.offsetHeight - gap * (rows - 1)) / rows);
+    const px = Math.max(34, Math.min(60, size));
+    chips.style.gridTemplateColumns = `repeat(${Math.min(n, cols)},${px}px)`;
+    chips.style.gridAutoRows = `${px}px`;
+    const font = `${Math.round(px * 0.44)}px`; // 34px 칩 = 15px 글자
+    [...chips.children].forEach((c) => {
+      c.style.width = c.style.height = `${px}px`;
+      c.style.fontSize = font;
+      c.style.borderRadius = `${Math.round(px * 0.24)}px`;
+    });
   }
 
   // 1초마다 남은 시즌 기간과 다음 갱신 시간만 다시 그려요 (서버 호출 없음).
@@ -423,8 +461,9 @@
     curNick = params.get("nick") || "";
     $("#setup").classList.add("hide");
     $("#live").classList.remove("hide");
-    const cnt = Number(params.get("count")) || 10;
+    const cnt = Math.min(MAX_COUNT, Number(params.get("count")) || 10);
     shown = cnt;
+    cols = Math.min(5, Math.max(1, Number(params.get("cols")) || 5)); // 예전 링크는 cols가 없어서 5칸
     if (params.get("demo")) {
       const dv = demo(cnt);
       if (curNick) dv.name = curNick;
@@ -457,12 +496,23 @@
     });
     layout = $("#pos").value;
     $("#pos").disabled = !on.recent;
+    $("#cols").disabled = $("#rows").disabled = !on.recent;
     if (lastV) draw(lastV);
   }
 
+  // 다음 티어까지와 남은 시즌 기간은 같은 자리(아래 막대)에 나와서 둘 중 하나만 켤 수 있어요.
+  const PAIR = { next: "season", season: "next" };
+
+  function onOptChange(e) {
+    const key = e.target.id.slice(2);
+    if (e.target.checked && PAIR[key]) $("#o_" + PAIR[key]).checked = false;
+    readOpts();
+  }
+
+  // 모두 선택: 짝 중에서는 다음 티어까지만 켜요.
   function setAllOpts(value) {
     OPTS.forEach(([key]) => {
-      $("#o_" + key).checked = value;
+      $("#o_" + key).checked = value && key !== "season";
     });
     readOpts();
   }
@@ -473,12 +523,15 @@
       $("#o_" + key).checked = DEF.includes(key);
     });
     $("#pos").value = "h";
+    $("#cols").value = 5;
+    $("#rows").value = 2;
+    readGrid();
     readOpts();
   }
 
   const selected = () => OPTS.map(([key]) => key).filter((key) => on[key]);
 
-  $("#opts").addEventListener("change", readOpts);
+  $("#opts").addEventListener("change", onOptChange);
   $("#pos").addEventListener("change", readOpts);
   $("#reset").addEventListener("click", resetOpts);
   $("#allOn").addEventListener("click", () => setAllOpts(true));
@@ -529,13 +582,20 @@
     }
   });
 
-  // 판수는 받아 둔 최근 순위에서 잘라 보여주기만 해서 바로 반영돼요 (서버 호출 없음).
-  function readCount() {
-    shown = Number($("#count").value);
+  // 최근 순위 칸수 (가로 1~5 × 세로 1~4, 최대 20판)
+  // 받아 둔 최근 순위에서 잘라 보여주기만 해서 바로 반영돼요 (서버 호출 없음).
+  function readGrid() {
+    cols = Number($("#cols").value);
+    const rows = Number($("#rows").value);
+    shown = cols * rows;
+    $("#colsOut").textContent = cols;
+    $("#rowsOut").textContent = rows;
+    $("#gridOut").textContent = `${cols} × ${rows} = ${shown}판`;
     if (lastV) draw(lastV);
   }
 
-  $("#count").addEventListener("change", readCount);
+  $("#cols").addEventListener("input", readGrid);
+  $("#rows").addEventListener("input", readGrid);
 
   // ===== 설정 화면: 오버레이 링크 =====
 
@@ -560,7 +620,8 @@
     const base = location.href.split(/[?#]/)[0];
     const query = [
       "nick=" + encodeURIComponent(queried.name),
-      "count=" + $("#count").value,
+      "count=" + shown,
+      "cols=" + cols,
       "show=" + selected().join(","),
       "pos=" + layout,
     ];
@@ -583,7 +644,7 @@
 
   // ===== 시작 =====
 
-  readCount();
+  readGrid();
   readOpts();
   draw({ wait: "닉네임을 조회하면 여기에 미리보기가 나와요." });
 })();
