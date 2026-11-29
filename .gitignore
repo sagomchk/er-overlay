@@ -12,3 +12,9 @@ er_api_tester.*
 # Worker 개발 도구가 만드는 파일
 node_modules/
 .wrangler/
+
+# 처음 디자인 시안 (로컬 보관용)
+overlay-design-preview.html
+
+# 이 PC의 Claude 로컬 서버 설정
+.claude/
