@@ -80,6 +80,9 @@ select:disabled{opacity:.5}
 .sea .bar div{height:100%;background:#7aa2ff;border-radius:3px}
 .sea .tx{display:flex;justify-content:space-between;gap:12px;margin-top:5px;font-size:12px;color:#c9d2ea;font-variant-numeric:tabular-nums}
 .sea .tx.only{justify-content:center;margin-top:0}
+.nxt{font-size:11px;opacity:.6;font-variant-numeric:tabular-nums;white-space:nowrap}
+.trow .nick{min-width:0}
+.nxt b{font-weight:700}
 .empty{font-size:14px;color:#dfe5f5}
 </style>
 </head>
@@ -152,7 +155,7 @@ select:disabled{opacity:.5}
   var TOP={min:7600+700,eternity:300,demigod:1000};
   var DIV=["IV","III","II","I"];
   /* 표시 항목: [키, 이름] — 오버레이 링크의 show= 값에 이 키들이 쉼표로 들어가요 */
-  var OPTS=[["nick","닉네임"],["icon","티어 아이콘"],["tier","티어명"],["score","점수"],["recent","최근 순위"],["rank","랭킹"],["next","다음 티어까지"],["daily","일일 점수 변화"],["season","남은 시즌 기간"],["eter","이터니티까지"]];
+  var OPTS=[["nick","닉네임"],["icon","티어 아이콘"],["tier","티어명"],["score","점수"],["recent","최근 순위"],["rank","랭킹"],["next","다음 티어까지"],["daily","일일 점수 변화"],["season","남은 시즌 기간"],["eter","이터니티까지"],["refresh","다음 갱신까지"]];
   var DEF=["icon","tier","score","recent"];
   /* 이터니티·데미갓은 공식적으로 서버 기준이지만, 서버별 랭커 API가 아직 일부만 돌려줘서(확인 시 190명)
      전체 랭킹(rank)과 통합 랭커 목록으로 계산해요. 시즌 13은 아시아1 서버만 랭크가 열려 있어요. */
@@ -224,7 +227,10 @@ select:disabled{opacity:.5}
     var t=nod?{n:"기록 없음",c:"#9aa4bd",k:"nodata"}:tierOf(v.mmr,v.rank);
     var em=on.icon&&IMGS[t.k]?'<div class="em"><img src="'+IMGS[t.k]+'" alt="'+esc(t.n)+'"></div>':'';
     var head='';
-    if(on.nick&&v.nick)head+='<span class="nick">'+esc(v.nick)+'</span>';
+    /* 닉네임 줄: 왼쪽 닉네임, 오른쪽 끝 다음 갱신까지 남은 시간 (랭킹 바로 위) */
+    var nxt=on.refresh?'<span class="nxt">다음 갱신 <b class="nx">'+nextText()+'</b></span>':'';
+    var nk=on.nick&&v.nick?'<span class="nick">'+esc(v.nick)+'</span>':'';
+    if(nk||nxt)head+='<div class="trow">'+(nk||'<span></span>')+nxt+'</div>';
     /* 티어명 줄: 왼쪽 티어명, 오른쪽 끝 랭킹 */
     var rk=(!nod&&on.rank)?'<span class="rk">'+(v.rank?fmt(v.rank)+'위':'-')+'</span>':'';
     if(on.tier||rk)head+='<div class="trow">'+(on.tier?'<span class="tier" style="color:'+t.c+'">'+esc(t.n)+'</span>':'<span></span>')+rk+'</div>';
@@ -260,9 +266,22 @@ select:disabled{opacity:.5}
     var h=ovHtml(w);$("#prev").innerHTML=h;$("#live").innerHTML=h;
   }
   function setStatus(t,e){var s=$("#status");s.textContent=t||"";s.className=e?"err":""}
+  /* 다음 갱신 시각. 오버레이 링크 화면은 조회할 때마다 3분 뒤로 정해요.
+     설정 화면 미리보기는 자동으로 다시 조회하지 않아서, 모양만 보여주도록 3분 주기로 반복해요. */
+  var nextAt=0;
+  function nextText(){
+    if(!nextAt)return "-";
+    var ms=nextAt-Date.now();
+    if(!overlayMode)ms=((ms%REFRESH_MS)+REFRESH_MS)%REFRESH_MS;
+    var s=Math.max(0,Math.ceil(ms/1000));
+    return Math.floor(s/60)+":"+z(s%60);
+  }
   setInterval(function(){
-    var els=document.querySelectorAll(".cd");if(!els.length||!lastV)return;
-    var t=seasonHtml(lastV.start,lastV.end);els.forEach(function(el){el.innerHTML=t});
+    if(!lastV)return;
+    var els=document.querySelectorAll(".cd");
+    if(els.length){var t=seasonHtml(lastV.start,lastV.end);els.forEach(function(el){el.innerHTML=t})}
+    var nx=document.querySelectorAll(".nx");
+    if(nx.length){var n=nextText();nx.forEach(function(el){el.textContent=n})}
   },1000);
 
   /* API 호출: 초당 1회 제한에 맞춰 호출 사이 간격을 자동으로 둬요 */
@@ -342,7 +361,7 @@ select:disabled{opacity:.5}
     var cnt=Number(P.get("count"))||10;
     if(P.get("demo")){var dv=demo(cnt);if(curNick)dv.name=curNick;draw(dv)}
     else{
-      var go=function(q){run(P.get("nick"),null,cnt,q,on)};
+      var go=function(q){nextAt=Date.now()+REFRESH_MS;run(P.get("nick"),null,cnt,q,on)};
       /* 3분마다 갱신 (REFRESH_MS) */
       go(true);setInterval(function(){go(true)},REFRESH_MS);
     }
@@ -379,11 +398,12 @@ select:disabled{opacity:.5}
     draw({wait:"조회 중이에요…"});
     run(nick,null,Number($("#count").value),false,ALL).then(function(ok){
       b.disabled=false;
-      if(ok)queried={input:nick,name:(lastV&&lastV.name)||nick};
+      if(ok){queried={input:nick,name:(lastV&&lastV.name)||nick};nextAt=Date.now()+REFRESH_MS;if(lastV)draw(lastV)}
     });
   });
   $("#demo").addEventListener("click",function(){
     queried=null;$("#link").value="";
+    nextAt=Date.now()+REFRESH_MS;
     draw(demo(Number($("#count").value)));
     setStatus("예시 데이터예요. 오버레이 링크는 닉네임을 조회한 뒤에 만들 수 있어요.");
   });
