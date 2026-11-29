@@ -232,12 +232,12 @@
     if (!nod) {
       if (on.next) {
         const nx = nextOf(v.mmr, v.rank, v.cut, v.dcut);
-        s += nx.top ? row("최고 티어", "달성") : row(nx.n + "까지", needText(nx));
+        s += nx.top ? row("이터니티까지", "0 RP") : row(nx.n + "까지", needText(nx));
       }
       if (on.eter) {
         s +=
           t.k === "eternity"
-            ? row("이터니티", "달성")
+            ? row("이터니티까지", "0 RP")
             : row("이터니티까지", needText(toRank(v.mmr, v.cut, TOP.eternity, "")));
       }
     }
