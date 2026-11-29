@@ -25,7 +25,7 @@ const TTL = {
   top: 600, // 상위 랭커 (컷 점수)
   season: 3600, // 시즌 데이터
 };
-const MAXP = 5; // 최근 랭크 경기·오늘 경기를 찾을 때 더 불러올 경기 목록 페이지 수 (1페이지 = 10판)
+const MAXP = 9; // 최근 랭크 경기·오늘 경기를 찾을 때 더 불러올 경기 목록 페이지 수 (1페이지 = 10판, 첫 페이지 포함 최대 100판)
 const ETERNITY = 300; // 이터니티 순위 (공식: 미스릴 700점 이상 중 TOP 300)
 const DEMIGOD = 1000; // 데미갓 순위 (TOP 301~1,000)
 const KST_OFFSET = 9 * 3600000;
@@ -227,7 +227,7 @@ async function handleOverlay(url, env, ctx, origin) {
   const nick = (url.searchParams.get("nick") || "").trim();
   if (!nick || nick.length > 40)
     return json(400, { code: 400, message: "닉네임이 필요해요." }, origin);
-  const count = Math.min(10, Math.max(1, parseInt(url.searchParams.get("count"), 10) || 10));
+  const count = Math.min(20, Math.max(1, parseInt(url.searchParams.get("count"), 10) || 10));
 
   const nicks = list(env.ALLOWED_NICKS);
   if (nicks.length && !nicks.includes(nick))

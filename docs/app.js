@@ -11,6 +11,7 @@
 
   // 오버레이 갱신 주기: 3분
   const REFRESH_MS = 180000;
+  const MAX_COUNT = 20; // 최근 순위 최대 판수. 미리보기는 늘 이만큼 받아 두고 고른 판수만큼 보여줘요.
 
   // 티어 아이콘 (docs/img/). 처음에 미리 불러 둬서 티어가 바뀔 때 깜빡이지 않게 해요.
   const IMGS = {
@@ -75,6 +76,7 @@
   let curNick = ""; // 링크에 적힌 닉네임 (조회 결과가 없을 때만 표시)
   let lastV = null; // 마지막으로 그린 데이터
   let nextAt = 0; // 다음 갱신 시각
+  let shown = MAX_COUNT; // 최근 순위를 몇 판까지 보여줄지
 
   // ===== 공통 도구 =====
 
@@ -248,7 +250,7 @@
     const sea = on.season ? `<div class="sea cd">${seasonHtml(v.start, v.end)}</div>` : "";
 
     // 최근 순위 칩 (5개씩 줄바꿈)
-    const rec = nod ? [] : v.recent || [];
+    const rec = nod ? [] : (v.recent || []).slice(0, shown);
     const n = rec.length;
     let chips = "";
     if (on.recent && n) {
@@ -400,7 +402,7 @@
       name: "예시닉네임",
       mmr: 6850,
       rank: 1123,
-      recent: [1, 3, 2, 7, 1, 4, 2, 5, 6, 2].slice(0, cnt),
+      recent: [1, 3, 2, 7, 1, 4, 2, 5, 6, 2, 3, 8, 1, 5, 2, 4, 6, 1, 3, 7].slice(0, cnt),
       daily: 125,
       cut: 7337,
       dcut: 6903,
@@ -422,6 +424,7 @@
     $("#setup").classList.add("hide");
     $("#live").classList.remove("hide");
     const cnt = Number(params.get("count")) || 10;
+    shown = cnt;
     if (params.get("demo")) {
       const dv = demo(cnt);
       if (curNick) dv.name = curNick;
@@ -500,7 +503,7 @@
     btn.disabled = true;
     had = false;
     draw({ wait: "조회 중이에요…" });
-    run(nick, Number($("#count").value), false).then((ok) => {
+    run(nick, MAX_COUNT, false).then((ok) => {
       btn.disabled = false;
       if (ok) {
         queried = { input: nick, name: (lastV && lastV.name) || nick };
@@ -514,11 +517,11 @@
     queried = null;
     $("#link").value = "";
     nextAt = Date.now() + REFRESH_MS;
-    draw(demo(Number($("#count").value)));
+    draw(demo(MAX_COUNT));
     setStatus("예시 데이터예요. 오버레이 링크는 닉네임을 조회한 뒤에 만들 수 있어요.");
   });
 
-  // 닉네임·판수를 바꾸는 것만으로는 미리보기가 바뀌지 않아요.
+  // 닉네임을 바꾸는 것만으로는 미리보기가 바뀌지 않아요.
   $("#nick").addEventListener("input", () => {
     if (queried && $("#nick").value.trim() !== queried.input) {
       $("#link").value = "";
@@ -526,9 +529,13 @@
     }
   });
 
-  $("#count").addEventListener("change", () => {
-    if (queried) setStatus("최근 판수를 바꿨어요. 다시 조회하면 미리보기에 반영돼요.");
-  });
+  // 판수는 받아 둔 최근 순위에서 잘라 보여주기만 해서 바로 반영돼요 (서버 호출 없음).
+  function readCount() {
+    shown = Number($("#count").value);
+    if (lastV) draw(lastV);
+  }
+
+  $("#count").addEventListener("change", readCount);
 
   // ===== 설정 화면: 오버레이 링크 =====
 
@@ -576,6 +583,7 @@
 
   // ===== 시작 =====
 
+  readCount();
   readOpts();
   draw({ wait: "닉네임을 조회하면 여기에 미리보기가 나와요." });
 })();
