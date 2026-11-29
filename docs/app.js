@@ -206,14 +206,11 @@
     const nk = on.nick && v.nick ? `<span class="nick">${esc(v.nick)}</span>` : "";
     if (nk || nxt) head += `<div class="trow">${nk || "<span></span>"}${nxt}</div>`;
 
-    // 티어명 줄: 왼쪽 티어명, 오른쪽 끝 랭킹
-    const rk =
-      !nod && on.rank ? `<span class="rk">${v.rank ? fmt(v.rank) + "위" : "-"}</span>` : "";
+    // 티어명 줄: 티어명 바로 옆에 #랭킹
+    const rk = !nod && on.rank ? `<span class="rk">#${v.rank ? fmt(v.rank) : "-"}</span>` : "";
     if (on.tier || rk) {
-      const tier = on.tier
-        ? `<span class="tier" style="color:${t.c}">${esc(t.n)}</span>`
-        : "<span></span>";
-      head += `<div class="trow">${tier}${rk}</div>`;
+      const tier = on.tier ? `<span class="tier" style="color:${t.c}">${esc(t.n)}</span>` : "";
+      head += `<div class="tline">${tier}${rk}</div>`;
     }
 
     // 점수 + 일일 점수 변화 (상승 빨간 ▲, 하락 파란 ▼)
@@ -467,10 +464,20 @@
     readOpts();
   }
 
+  // 처음 기본값으로: 기본 표시 항목만 켜고 최근 순위 위치는 오른쪽
+  function resetOpts() {
+    OPTS.forEach(([key]) => {
+      $("#o_" + key).checked = DEF.includes(key);
+    });
+    $("#pos").value = "h";
+    readOpts();
+  }
+
   const selected = () => OPTS.map(([key]) => key).filter((key) => on[key]);
 
   $("#opts").addEventListener("change", readOpts);
   $("#pos").addEventListener("change", readOpts);
+  $("#reset").addEventListener("click", resetOpts);
   $("#allOn").addEventListener("click", () => setAllOpts(true));
   $("#allOff").addEventListener("click", () => setAllOpts(false));
 

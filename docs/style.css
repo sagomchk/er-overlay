@@ -207,6 +207,19 @@ button.mini {
   font-size: 12px;
   font-weight: 600;
 }
+button.mini.icon {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  padding: 0;
+}
+button.mini.icon svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 
 /* ===== 상태 메시지 ===== */
 #status {
@@ -352,6 +365,12 @@ body.overlay .stage {
   text-overflow: ellipsis;
   white-space: nowrap;
   margin-bottom: 1px;
+  text-transform: uppercase;
+}
+.tline {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
 }
 .trow .nick {
   min-width: 0;
