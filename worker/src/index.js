@@ -19,19 +19,22 @@ const UPSTREAM = "https://open-api.bser.io";
 
 /* 캐시 시간(초) */
 const TTL = {
-  result: 150,     // /overlay 결과. 3분 갱신보다 조금 짧게 → 같은 닉네임을 여러 곳에서 띄워도 한 번만 조회
-  nickname: 600,   // 닉네임 → userId
+  result: 150, // /overlay 결과. 3분 갱신보다 조금 짧게 → 같은 닉네임을 여러 곳에서 띄워도 한 번만 조회
+  nickname: 600, // 닉네임 → userId
   olderGames: 3600, // 경기 목록 2페이지 이후 (지난 경기라 바뀌지 않음)
-  top: 600,        // 상위 랭커 (컷 점수)
-  season: 3600,    // 시즌 데이터
+  top: 600, // 상위 랭커 (컷 점수)
+  season: 3600, // 시즌 데이터
 };
-const MAXP = 5;          // 최근 랭크 경기·오늘 경기를 찾을 때 더 불러올 경기 목록 페이지 수 (1페이지 = 10판)
-const ETERNITY = 300;    // 이터니티 순위 (공식: 미스릴 700점 이상 중 TOP 300)
-const DEMIGOD = 1000;    // 데미갓 순위 (TOP 301~1,000)
+const MAXP = 5; // 최근 랭크 경기·오늘 경기를 찾을 때 더 불러올 경기 목록 페이지 수 (1페이지 = 10판)
+const ETERNITY = 300; // 이터니티 순위 (공식: 미스릴 700점 이상 중 TOP 300)
+const DEMIGOD = 1000; // 데미갓 순위 (TOP 301~1,000)
 const KST_OFFSET = 9 * 3600000;
 
 function list(v) {
-  return String(v || "").split(",").map((s) => s.trim()).filter(Boolean);
+  return String(v || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
 }
 
 function corsHeaders(origin) {
@@ -40,14 +43,18 @@ function corsHeaders(origin) {
     "Access-Control-Allow-Methods": "GET, OPTIONS",
     "Access-Control-Allow-Headers": "Accept",
     "Access-Control-Max-Age": "86400",
-    "Vary": "Origin",
+    Vary: "Origin",
   };
 }
 
 function json(status, body, origin, extra) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json; charset=utf-8", ...(origin ? corsHeaders(origin) : {}), ...(extra || {}) },
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      ...(origin ? corsHeaders(origin) : {}),
+      ...(extra || {}),
+    },
   });
 }
 
@@ -65,34 +72,56 @@ async function upstream(path, env, ctx, ttl) {
   }
   let res;
   try {
-    res = await fetch(target, { headers: { "x-api-key": env.ER_API_KEY, Accept: "application/json" } });
+    res = await fetch(target, {
+      headers: { "x-api-key": env.ER_API_KEY, Accept: "application/json" },
+    });
   } catch (e) {
     throw { status: 502, message: "ER API에 연결하지 못했어요." };
   }
   if (res.status === 429) throw { status: 429, retryAfter: res.headers.get("Retry-After") };
-  if (res.status === 401 || res.status === 403) throw { status: 403, message: "ER API 키가 올바르지 않거나 권한이 없어요." };
+  if (res.status === 401 || res.status === 403)
+    throw { status: 403, message: "ER API 키가 올바르지 않거나 권한이 없어요." };
   if (res.status === 404) throw { status: 404 };
   if (!res.ok) throw { status: 502, message: "ER API 오류 (HTTP " + res.status + ")" };
   const text = await res.text();
   let d;
-  try { d = JSON.parse(text); } catch (e) { throw { status: 502, message: "ER API 응답 형식이 올바르지 않아요." }; }
+  try {
+    d = JSON.parse(text);
+  } catch (e) {
+    throw { status: 502, message: "ER API 응답 형식이 올바르지 않아요." };
+  }
   if (!d || d.code !== 200) {
     const c = d && d.code;
     if (c === 404) throw { status: 404 };
     if (c === 429) throw { status: 429 };
-    if (c === 401 || c === 403) throw { status: 403, message: "ER API 키가 올바르지 않거나 권한이 없어요." };
+    if (c === 401 || c === 403)
+      throw { status: 403, message: "ER API 키가 올바르지 않거나 권한이 없어요." };
     throw { status: 502, message: "ER API 오류 (code " + c + ")" };
   }
   if (cache && ttl) {
-    ctx.waitUntil(cache.put(key, new Response(text, { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=" + ttl } })));
+    ctx.waitUntil(
+      cache.put(
+        key,
+        new Response(text, {
+          headers: {
+            "Content-Type": "application/json",
+            "Cache-Control": "public, max-age=" + ttl,
+          },
+        }),
+      ),
+    );
   }
   return d;
 }
 
 /* ---- 계산 도우미 ---- */
-function isRanked(x) { return x.matchingMode === undefined || Number(x.matchingMode) === 3; }
+function isRanked(x) {
+  return x.matchingMode === undefined || Number(x.matchingMode) === 3;
+}
 /* "2026-11-11T20:55:45.045+0900" 같은 형식을 시각(ms)으로 */
-function parseDtm(s) { return s ? Date.parse(String(s).replace(/([+-]\d\d)(\d\d)$/, "$1:$2")) : NaN; }
+function parseDtm(s) {
+  return s ? Date.parse(String(s).replace(/([+-]\d\d)(\d\d)$/, "$1:$2")) : NaN;
+}
 /* 시즌 시작·종료 "2027-02-18 09:00:00"은 한국 시간으로 봐요 */
 function parseKst(s) {
   if (!s) return null;
@@ -101,7 +130,9 @@ function parseKst(s) {
   return isNaN(t) ? null : t;
 }
 /* 한국 시간(KST) 기준 오늘 0시 */
-function kstDayStart(ms) { return Math.floor((ms + KST_OFFSET) / 86400000) * 86400000 - KST_OFFSET; }
+function kstDayStart(ms) {
+  return Math.floor((ms + KST_OFFSET) / 86400000) * 86400000 - KST_OFFSET;
+}
 /* 경기 한 판의 실제 RP 변화: mmrGain은 갬빗 배수가 빠진 값이라 mmrGainGambit(실제 RP)을 먼저 써요 */
 function gainOf(x) {
   if (typeof x.mmrGainGambit === "number") return x.mmrGainGambit;
@@ -117,7 +148,12 @@ function cutAt(list, n) {
 async function buildOverlay(nick, count, env, ctx, freshNickname) {
   let u;
   try {
-    u = await upstream("/v1/user/nickname?query=" + encodeURIComponent(nick), env, ctx, freshNickname ? 0 : TTL.nickname);
+    u = await upstream(
+      "/v1/user/nickname?query=" + encodeURIComponent(nick),
+      env,
+      ctx,
+      freshNickname ? 0 : TTL.nickname,
+    );
   } catch (e) {
     if (e && e.status === 404) e.noUser = true; // 닉네임 자체가 없음 → 다시 시도할 필요 없음
     throw e;
@@ -137,11 +173,15 @@ async function buildOverlay(nick, count, env, ctx, freshNickname) {
   const t0 = kstDayStart(Date.now());
   const g = await upstream(gp, env, ctx, 0);
   const games = (g.userGames || []).slice();
-  let next = g.next, pages = 0;
+  let next = g.next,
+    pages = 0;
   const seen = new Set();
   const enough = () => {
     const ranked = games.filter(isRanked).length >= count;
-    const pastToday = games.some((x) => { const t = parseDtm(x.startDtm); return !isNaN(t) && t < t0; });
+    const pastToday = games.some((x) => {
+      const t = parseDtm(x.startDtm);
+      return !isNaN(t) && t < t0;
+    });
     return ranked && pastToday;
   };
   while (!enough() && next !== undefined && next !== null && !seen.has(next) && pages < MAXP) {
@@ -154,9 +194,17 @@ async function buildOverlay(nick, count, env, ctx, freshNickname) {
     next = gn.next;
   }
   const ranked = games.filter(isRanked);
-  const daily = ranked.reduce((sum, x) => { const t = parseDtm(x.startDtm); return !isNaN(t) && t >= t0 ? sum + gainOf(x) : sum; }, 0);
+  const daily = ranked.reduce((sum, x) => {
+    const t = parseDtm(x.startDtm);
+    return !isNaN(t) && t >= t0 ? sum + gainOf(x) : sum;
+  }, 0);
 
-  const r = await upstream("/v1/rank/uid/" + encodeURIComponent(uid) + "/" + season + "/3", env, ctx, 0);
+  const r = await upstream(
+    "/v1/rank/uid/" + encodeURIComponent(uid) + "/" + season + "/3",
+    env,
+    ctx,
+    0,
+  );
   const tp = await upstream("/v1/rank/top/" + season + "/3", env, ctx, TTL.top);
 
   return {
@@ -177,16 +225,21 @@ async function buildOverlay(nick, count, env, ctx, freshNickname) {
 
 async function handleOverlay(url, env, ctx, origin) {
   const nick = (url.searchParams.get("nick") || "").trim();
-  if (!nick || nick.length > 40) return json(400, { code: 400, message: "닉네임이 필요해요." }, origin);
+  if (!nick || nick.length > 40)
+    return json(400, { code: 400, message: "닉네임이 필요해요." }, origin);
   const count = Math.min(10, Math.max(1, parseInt(url.searchParams.get("count"), 10) || 10));
 
   const nicks = list(env.ALLOWED_NICKS);
-  if (nicks.length && !nicks.includes(nick)) return json(403, { code: 403, message: "허용되지 않은 닉네임이에요." }, origin);
-  if (!env.ER_API_KEY) return json(500, { code: 500, message: "Worker에 API 키가 설정되지 않았어요." }, origin);
+  if (nicks.length && !nicks.includes(nick))
+    return json(403, { code: 403, message: "허용되지 않은 닉네임이에요." }, origin);
+  if (!env.ER_API_KEY)
+    return json(500, { code: 500, message: "Worker에 API 키가 설정되지 않았어요." }, origin);
 
   // 같은 닉네임·판수의 결과는 잠시 재사용해요
   const cache = cacheStore();
-  const ckey = new Request("https://overlay.cache/v2?nick=" + encodeURIComponent(nick) + "&count=" + count);
+  const ckey = new Request(
+    "https://overlay.cache/v2?nick=" + encodeURIComponent(nick) + "&count=" + count,
+  );
   if (cache) {
     const hit = await cache.match(ckey);
     if (hit) return withCors(hit, origin, "HIT");
@@ -198,21 +251,44 @@ async function handleOverlay(url, env, ctx, origin) {
       data = await buildOverlay(nick, count, env, ctx, false);
     } catch (e) {
       // 캐시해 둔 userId가 만료됐을 수 있어서, 404면 닉네임을 새로 조회해 한 번 더 시도해요
-      if (e && e.status === 404 && !e.noUser) data = await buildOverlay(nick, count, env, ctx, true);
+      if (e && e.status === 404 && !e.noUser)
+        data = await buildOverlay(nick, count, env, ctx, true);
       else throw e;
     }
   } catch (e) {
     const status = (e && e.status) || 500;
-    const message = status === 404 ? "닉네임을 찾을 수 없어요." : status === 429 ? "ER API 요청이 많아요. 잠시 후 다시 시도해 주세요." : (e && e.message) || "알 수 없는 오류가 발생했어요.";
+    const message =
+      status === 404
+        ? "닉네임을 찾을 수 없어요."
+        : status === 429
+          ? "ER API 요청이 많아요. 잠시 후 다시 시도해 주세요."
+          : (e && e.message) || "알 수 없는 오류가 발생했어요.";
     const extra = e && e.retryAfter ? { "Retry-After": e.retryAfter } : {};
     return json(status, { code: status, message }, origin, extra);
   }
 
   const body = JSON.stringify(data);
   if (cache) {
-    ctx.waitUntil(cache.put(ckey, new Response(body, { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=" + TTL.result } })));
+    ctx.waitUntil(
+      cache.put(
+        ckey,
+        new Response(body, {
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "public, max-age=" + TTL.result,
+          },
+        }),
+      ),
+    );
   }
-  return withCors(new Response(body, { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" } }), origin, "MISS");
+  return withCors(
+    new Response(body, {
+      status: 200,
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+    }),
+    origin,
+    "MISS",
+  );
 }
 
 export default {
@@ -227,8 +303,10 @@ export default {
     }
 
     if (!okOrigin) return json(403, { code: 403, message: "허용되지 않은 출처예요." }, null);
-    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(okOrigin) });
-    if (request.method !== "GET") return json(405, { code: 405, message: "GET만 지원해요." }, okOrigin);
+    if (request.method === "OPTIONS")
+      return new Response(null, { status: 204, headers: corsHeaders(okOrigin) });
+    if (request.method !== "GET")
+      return json(405, { code: 405, message: "GET만 지원해요." }, okOrigin);
 
     if (url.pathname === "/overlay") return handleOverlay(url, env, ctx, okOrigin);
     return json(404, { code: 404, message: "지원하지 않는 경로예요." }, okOrigin);

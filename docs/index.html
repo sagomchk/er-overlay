@@ -1,435 +1,104 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>이터널 리턴 랭크 오버레이</title>
-<style>
-:root{--bg:#f3f5fb;--panel:#fff;--line:#d9deec;--text:#161c2e;--muted:#5d6885;--accent:#3b5bdb;--accent-ink:#fff;--err:#c0392b;
-  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1420;--panel:#171e30;--line:#2a3550;--text:#e8ecf5;--muted:#8f9bb8;--accent:#7aa2ff;--accent-ink:#0f1420;--err:#ff8a7a}}
-:root[data-theme="dark"]{--bg:#0f1420;--panel:#171e30;--line:#2a3550;--text:#e8ecf5;--muted:#8f9bb8;--accent:#7aa2ff;--accent-ink:#0f1420;--err:#ff8a7a}
-html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
-*{box-sizing:border-box}
-body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif}
-body.overlay{background:transparent}
-main{max-width:1200px;margin:0 auto;padding:28px 32px 48px}
-h1{font-size:22px;margin:0}
-.head{margin:0 0 18px}
-.sub{margin:4px 0 0;font-size:14px;color:var(--muted)}
-h2{display:flex;align-items:center;gap:8px;font-size:15px;margin:0 0 12px}
-.step{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:12px;font-weight:700}
-.layout{display:grid;grid-template-columns:minmax(380px,460px) 1fr;gap:20px;align-items:start}
-.col{display:flex;flex-direction:column;gap:16px;min-width:0}
-.col.side{position:sticky;top:20px}
-.hint{font-size:12px;font-weight:400;color:var(--muted);margin-left:auto}
-.hbtns{display:flex;gap:6px;margin-left:auto}
-button.mini{height:28px;padding:0 10px;border-radius:8px;font-size:12px;font-weight:600}
-#prev{margin-top:0;min-height:320px;display:flex;align-items:center;justify-content:center}
-.notes{margin:0;padding-left:18px;font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:8px}
-@media (max-width:960px){main{padding:20px 16px 40px}.layout{grid-template-columns:1fr}.col.side{position:static}}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
-label{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
-label:first-child{margin-top:0}
-input,select,textarea{width:100%;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit}
-textarea{height:76px;padding:8px 12px;font-size:12px;resize:none}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.btns{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
-button{height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--text);font:inherit;font-weight:600;cursor:pointer;padding:0 14px}
-button.primary{flex:1;background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-button:disabled{opacity:.55;cursor:wait}
-#status{min-height:22px;margin:12px 2px 0;font-size:14px;color:var(--muted)}
-#status.err{color:var(--err)}
-.note{font-size:12px;color:var(--muted);margin:10px 2px 0}
-.stage{margin-top:14px;padding:18px;border-radius:14px;background:linear-gradient(135deg,#2b3350,#141a2b);overflow-x:auto}
-body.overlay .stage{margin:0;padding:8px;background:none;overflow:visible}
-.ov{display:inline-flex;align-items:center;gap:14px;padding:12px 16px;border-radius:16px;background:rgba(12,16,28,.84);border:1px solid rgba(255,255,255,.12);color:#fff}
-.em{position:relative;width:66px;height:86px;flex:none}
-.em img,.em svg{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;object-position:center}
-.info{display:flex;flex-direction:column;flex:none;width:170px;white-space:nowrap}
-.tier{font-size:13px;font-weight:600}
-.score{font-size:32px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
-.score small{font-size:14px;font-weight:600;opacity:.7;margin-left:3px}
-.chips{display:grid;gap:5px}
-.chip{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;font-weight:800;font-size:15px;font-variant-numeric:tabular-nums;background:rgba(255,255,255,.12);color:#dfe5f5}
-.c1{background:#e3b341;color:#1b1400}.c2{background:#b9c2d0;color:#10141c}.c3{background:#b8793f;color:#1a0e04}.c8{background:rgba(255,255,255,.06);color:#9aa4bd}
-.chk{display:flex;align-items:center;gap:8px;height:44px;margin:0;font-size:15px;color:var(--text);cursor:pointer}
-.chk input{padding:0;width:20px;height:20px;accent-color:var(--accent);margin:0}
-.nick{font-size:12px;font-weight:600;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:1px}
-.msg{font-size:14px;color:#ffd3cc;max-width:320px}
-.hide{display:none}
-.opts{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
-.opts .chk{height:38px}
-select:disabled{opacity:.5}
-.ov.v{flex-direction:column;align-items:stretch;gap:12px}
-.ov.v .chip{width:auto;min-width:34px}
-.top{display:flex;align-items:center;gap:14px}
-.info.wide{width:210px}
-.stats{display:flex;flex-direction:column;gap:2px;margin-top:6px;font-size:12px}
-.stat{display:flex;justify-content:space-between;gap:10px}
-.stat span{opacity:.65}
-.stat b{font-weight:700;font-variant-numeric:tabular-nums}
-.up{color:#ff6b6b}.down{color:#5aa9ff}
-.trow{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
-.rk{font-size:12px;font-weight:700;opacity:.85;font-variant-numeric:tabular-nums}
-.dl{font-size:13px;font-weight:700;margin-left:6px;font-variant-numeric:tabular-nums}
-.dl.zero{opacity:.55}
-.blk{display:flex;flex-direction:column;gap:6px}
-.sea{min-width:0}
-.sea .bar{height:5px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
-.sea .bar div{height:100%;background:#7aa2ff;border-radius:3px}
-.sea .tx{display:flex;justify-content:space-between;gap:12px;margin-top:5px;font-size:12px;color:#c9d2ea;font-variant-numeric:tabular-nums}
-.sea .tx.only{justify-content:center;margin-top:0}
-.nxt{font-size:11px;opacity:.6;font-variant-numeric:tabular-nums;white-space:nowrap}
-.trow .nick{min-width:0}
-.nxt b{font-weight:700}
-.empty{font-size:14px;color:#dfe5f5}
-</style>
-</head>
-<body>
-<main id="setup">
-  <header class="head">
-    <h1>이터널 리턴 랭크 오버레이</h1>
-    <p class="sub">닉네임을 조회하고 표시할 정보를 고른 뒤, 방송 프로그램의 브라우저 소스에 붙여 넣을 오버레이 링크를 만들어요.</p>
-  </header>
-  <div class="layout">
-  <div class="col">
-    <section class="panel">
-      <h2><span class="step">1</span>닉네임 조회</h2>
-      <label for="nick">닉네임</label>
-      <input id="nick" type="text" autocomplete="off" placeholder="게임 닉네임">
-      <label for="count">최근 판수</label>
-      <select id="count"><option value="5">5판</option><option value="10" selected>10판</option></select>
-      <div class="btns">
-        <button id="go" class="primary">조회해서 미리보기</button>
-        <button id="demo" type="button">예시</button>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>이터널 리턴 랭크 오버레이</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <!-- 설정 화면 (주소 뒤에 ?nick= 이 없을 때) -->
+    <main id="setup">
+      <header class="head">
+        <h1>이터널 리턴 랭크 오버레이</h1>
+        <p class="sub">
+          닉네임을 조회하고 표시할 정보를 고른 뒤, 방송 프로그램의 브라우저 소스에 붙여 넣을
+          오버레이 링크를 만들어요.
+        </p>
+      </header>
+
+      <div class="layout">
+        <!-- 왼쪽: 설정 -->
+        <div class="col">
+          <section class="panel">
+            <h2><span class="step">1</span>닉네임 조회</h2>
+            <label for="nick">닉네임</label>
+            <input id="nick" type="text" autocomplete="off" placeholder="게임 닉네임" />
+            <label for="count">최근 판수</label>
+            <select id="count">
+              <option value="5">5판</option>
+              <option value="10" selected>10판</option>
+            </select>
+            <div class="btns">
+              <button id="go" class="primary">조회해서 미리보기</button>
+              <button id="demo" type="button">예시</button>
+            </div>
+            <div id="status" role="status"></div>
+          </section>
+
+          <section class="panel">
+            <h2>
+              <span class="step">2</span>표시할 정보<span class="hbtns"
+                ><button id="allOn" type="button" class="mini">모두 선택</button
+                ><button id="allOff" type="button" class="mini">모두 해제</button></span
+              >
+            </h2>
+            <div class="opts" id="opts"></div>
+            <label for="pos">최근 순위 표시 위치</label>
+            <select id="pos">
+              <option value="h">오른쪽</option>
+              <option value="v">아래</option>
+            </select>
+          </section>
+
+          <section class="panel">
+            <h2><span class="step">3</span>오버레이 링크</h2>
+            <div class="btns" style="margin-top: 0">
+              <button id="mk" type="button" class="primary">오버레이 링크 만들기</button>
+            </div>
+            <label for="link">방송 프로그램(OBS, PRISM 등)의 브라우저 소스에 붙여넣을 링크</label>
+            <textarea
+              id="link"
+              readonly
+              placeholder="링크 만들기를 누르면 여기에 표시돼요"
+            ></textarea>
+            <div class="btns">
+              <button id="cp" type="button">링크 복사</button>
+            </div>
+          </section>
+        </div>
+
+        <!-- 오른쪽: 미리보기 (스크롤해도 고정) -->
+        <div class="col side">
+          <section class="panel">
+            <h2>미리보기 <span class="hint">체크박스를 바꾸면 바로 반영돼요</span></h2>
+            <div class="stage" id="prev"></div>
+          </section>
+
+          <section class="panel">
+            <h2>안내</h2>
+            <ul class="notes">
+              <li>방송 화면의 오버레이는 3분마다 갱신돼요.</li>
+              <li>
+                최근 순위와 일일 점수 변화는 최근 60경기 중 랭크 경기만 골라 계산해요. 최근 60경기에
+                랭크 경기가 없으면 최근 순위는 표시되지 않아요.
+              </li>
+              <li>
+                일일 점수 변화는 한국 시간(KST) 기준 오늘 0시 이후 랭크 경기의 RP 변화 합계예요.
+              </li>
+              <li>
+                랭킹은 특정 서버가 아닌 모든 서버를 합친 전체(글로벌) 순위예요. 이터니티·데미갓 컷
+                점수도 전체 순위의 300위·1000위 점수를 기준으로 하고, 10분마다 갱신해요.
+              </li>
+            </ul>
+          </section>
+        </div>
       </div>
-      <div id="status" role="status"></div>
-    </section>
-    <section class="panel">
-      <h2><span class="step">2</span>표시할 정보<span class="hbtns"><button id="allOn" type="button" class="mini">모두 선택</button><button id="allOff" type="button" class="mini">모두 해제</button></span></h2>
-      <div class="opts" id="opts"></div>
-      <label for="pos">최근 순위 표시 위치</label>
-      <select id="pos"><option value="h">오른쪽</option><option value="v">아래</option></select>
-    </section>
-    <section class="panel">
-      <h2><span class="step">3</span>오버레이 링크</h2>
-      <div class="btns" style="margin-top:0"><button id="mk" type="button" class="primary">오버레이 링크 만들기</button></div>
-      <label for="link">방송 프로그램(OBS, PRISM 등)의 브라우저 소스에 붙여넣을 링크</label>
-      <textarea id="link" readonly placeholder="링크 만들기를 누르면 여기에 표시돼요"></textarea>
-      <div class="btns"><button id="cp" type="button">링크 복사</button></div>
-    </section>
-  </div>
-  <div class="col side">
-    <section class="panel">
-      <h2>미리보기 <span class="hint">체크박스를 바꾸면 바로 반영돼요</span></h2>
-      <div class="stage" id="prev"></div>
-    </section>
-    <section class="panel">
-      <h2>안내</h2>
-      <ul class="notes">
-        <li>방송 화면의 오버레이는 3분마다 갱신돼요.</li>
-        <li>최근 순위와 일일 점수 변화는 최근 60경기 중 랭크 경기만 골라 계산해요. 최근 60경기에 랭크 경기가 없으면 최근 순위는 표시되지 않아요.</li>
-        <li>일일 점수 변화는 한국 시간(KST) 기준 오늘 0시 이후 랭크 경기의 RP 변화 합계예요.</li>
-        <li>랭킹은 특정 서버가 아닌 모든 서버를 합친 전체(글로벌) 순위예요. 이터니티·데미갓 컷 점수도 전체 순위의 300위·1000위 점수를 기준으로 하고, 10분마다 갱신해요.</li>
-      </ul>
-    </section>
-  </div>
-  </div>
-</main>
-<div class="stage hide" id="live"></div>
-<script>
-(function(){
-  /* API 키는 Cloudflare Worker가 보관하고, 이 페이지는 Worker의 /overlay만 불러요. */
-  var WORKER_URL="https://er-overlay-proxy.sagomchk.workers.dev";
-  /* 로컬 테스트용: wrangler dev로 띄운 Worker를 쓰려면 주소 뒤에 ?api=http://localhost:8787 */
-  var apiParam=new URLSearchParams(location.search).get("api");
-  var API=(apiParam&&/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(apiParam))?apiParam:WORKER_URL;
-  /* 티어 표: [이름, 시작RP, 디비전 폭(0=없음), 색, 이미지 키] */
-  /* 티어 아이콘 (docs/img/). 처음에 미리 불러 둬서 티어가 바뀔 때 깜빡이지 않게 해요 */
-  var IMGS={"nodata":"img/nodata.webp","iron":"img/iron.webp","diamond":"img/diamond.webp","gold":"img/gold.webp","mythril":"img/mythril.webp","eternity":"img/eternity.webp","demigod":"img/demigod.webp","platinum":"img/platinum.webp","bronze":"img/bronze.webp","meteorite":"img/meteorite.webp","silver":"img/silver.webp"};
-  Object.keys(IMGS).forEach(function(k){new Image().src=IMGS[k]});
-  var T=[["아이언",0,150,"#8a8d96","iron"],["브론즈",600,200,"#b8793f","bronze"],["실버",1400,250,"#b9c2d0","silver"],["골드",2400,300,"#e3b341","gold"],["플래티넘",3600,350,"#46d1b0","platinum"],["다이아몬드",5000,350,"#6ea8ff","diamond"],["메테오라이트",6400,300,"#b583ff","meteorite"],["미스릴",7600,0,"#4de0ff","mythril"]];
-  /* 데미갓·이터니티 (공식 랭크 보상 안내 기준)
-     "미스릴 티어 700점 이상" 플레이어 중 TOP 300 = 이터니티, TOP 301~1,000 = 데미갓
-     min: 미스릴 시작(7600) + 700. 미스릴 시작 점수가 바뀌면 같이 고쳐 주세요. */
-  var TOP={min:7600+700,eternity:300,demigod:1000};
-  var DIV=["IV","III","II","I"];
-  /* 표시 항목: [키, 이름] — 오버레이 링크의 show= 값에 이 키들이 쉼표로 들어가요 */
-  var OPTS=[["nick","닉네임"],["icon","티어 아이콘"],["tier","티어명"],["score","점수"],["recent","최근 순위"],["rank","랭킹"],["next","다음 티어까지"],["daily","일일 점수 변화"],["season","남은 시즌 기간"],["eter","이터니티까지"],["refresh","다음 갱신까지"]];
-  var DEF=["icon","tier","score","recent"];
-  /* 랭킹과 이터니티·데미갓 컷 점수는 모든 서버를 합친 전체(글로벌) 기준이에요. */
-  var $=function(s){return document.querySelector(s)};
-  var sleep=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
-  var P=new URLSearchParams(location.search);
-  var overlayMode=!!(P.get("demo")||P.get("nick"));
-  var on={},layout="h",curNick="",lastV=null;
+    </main>
 
-  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
-  function fmt(n){return Number(n).toLocaleString()}
-  function z(n){return n<10?"0"+n:""+n}
-  function chipCls(r){return r<=3?"c"+r:(r>=8?"c8":"")}
+    <!-- 오버레이 화면 (주소 뒤에 ?nick= 이 있을 때) -->
+    <div class="stage hide" id="live"></div>
 
-  function tierOf(mmr,rank){
-    if(mmr>=TOP.min&&rank){
-      if(rank<=TOP.eternity)return {n:"이터니티",c:"#ff5c7a",k:"eternity"};
-      if(rank<=TOP.demigod)return {n:"데미갓",c:"#ff9d4d",k:"demigod"};
-    }
-    var t=T[0];T.forEach(function(e){if(mmr>=e[1])t=e});
-    var name=t[0];
-    if(t[2]){var d=Math.min(3,Math.floor((mmr-t[1])/t[2]));name+=" "+DIV[d]}
-    return {n:name,c:t[3],k:t[4]};
-  }
-  /* 다음 티어(디비전 포함)까지 필요한 점수
-     cut: 300위 점수, dcut: 1000위 점수 (랭커가 그만큼 없으면 null)
-     필요 점수 = max(최소 RP, 컷 점수). 컷을 넘었는데 순위가 아직 안 바뀌었으면 "순위 n위 이내" */
-  function toRank(mmr,c,rk,name){
-    var need=Math.max(c||0,TOP.min);
-    return {n:name,need:Math.max(0,need-mmr),rk:need-mmr<=0?rk:0};
-  }
-  function nextOf(mmr,rank,cut,dcut){
-    if(mmr>=TOP.min&&rank&&rank<=TOP.eternity)return {top:true};
-    if(mmr>=TOP.min&&rank&&rank<=TOP.demigod)return toRank(mmr,cut,TOP.eternity,"이터니티");
-    var i=0;T.forEach(function(e,j){if(mmr>=e[1])i=j});
-    var t=T[i];
-    if(t[2]){var d=Math.min(3,Math.floor((mmr-t[1])/t[2]));if(d<3)return {n:t[0]+" "+DIV[d+1],need:t[1]+(d+1)*t[2]-mmr,rk:0}}
-    var nx=T[i+1];
-    if(nx)return {n:nx[0]+(nx[2]?" IV":""),need:nx[1]-mmr,rk:0};
-    return toRank(mmr,dcut,TOP.demigod,"데미갓");
-  }
-  function needText(nx){return nx.rk&&nx.need===0?"순위 "+fmt(nx.rk)+"위 이내":fmt(nx.need)+" RP"}
-  function remain(endMs){
-    if(!endMs)return "-";
-    var ms=endMs-Date.now();
-    if(isNaN(ms))return "-";
-    if(ms<=0)return "종료";
-    var s=Math.floor(ms/1000),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);
-    return d+"일 "+z(h)+":"+z(m)+":"+z(s%60);
-  }
-  /* 남은 시즌 기간: 시즌 진행 막대 + "시즌 n%" + "dd일 hh:mm:ss".
-     시즌 시작일을 모르면(예전 Worker 응답) 막대 없이 남은 시간만 보여줘요. */
-  function seasonHtml(startMs,endMs){
-    var r=remain(endMs),bar="",pct="";
-    if(startMs&&endMs&&endMs>startMs){
-      var p=Math.max(0,Math.min(1,(Date.now()-startMs)/(endMs-startMs)));
-      bar='<div class="bar"><div style="width:'+(p*100).toFixed(2)+'%"></div></div>';
-      pct='<span>시즌 '+Math.floor(p*100)+'%</span>';
-    }
-    return bar+'<div class="tx'+(pct?'':' only')+'">'+pct+'<span>'+esc(r)+'</span></div>';
-  }
-  function row(l,v,cls){return '<div class="stat"><span>'+esc(l)+'</span><b'+(cls?' class="'+cls+'"':'')+'>'+esc(v)+'</b></div>'}
-
-  /* 오버레이 HTML (v: 데이터, on: 표시 항목, layout: 최근 순위 위치) */
-  function ovHtml(v){
-    if(v.err)return '<div class="ov"><span class="msg">'+esc(v.err)+'</span></div>';
-    if(v.wait)return '<div class="ov"><span class="empty">'+esc(v.wait)+'</span></div>';
-    var nod=v.mmr===null||v.mmr===undefined;
-    var t=nod?{n:"기록 없음",c:"#9aa4bd",k:"nodata"}:tierOf(v.mmr,v.rank);
-    var em=on.icon&&IMGS[t.k]?'<div class="em"><img src="'+IMGS[t.k]+'" alt="'+esc(t.n)+'"></div>':'';
-    var head='';
-    /* 닉네임 줄: 왼쪽 닉네임, 오른쪽 끝 다음 갱신까지 남은 시간 (랭킹 바로 위) */
-    var nxt=on.refresh?'<span class="nxt">다음 갱신 <b class="nx">'+nextText()+'</b></span>':'';
-    var nk=on.nick&&v.nick?'<span class="nick">'+esc(v.nick)+'</span>':'';
-    if(nk||nxt)head+='<div class="trow">'+(nk||'<span></span>')+nxt+'</div>';
-    /* 티어명 줄: 왼쪽 티어명, 오른쪽 끝 랭킹 */
-    var rk=(!nod&&on.rank)?'<span class="rk">'+(v.rank?fmt(v.rank)+'위':'-')+'</span>':'';
-    if(on.tier||rk)head+='<div class="trow">'+(on.tier?'<span class="tier" style="color:'+t.c+'">'+esc(t.n)+'</span>':'<span></span>')+rk+'</div>';
-    /* 일일 점수 변화: 점수 옆에 작게 (상승 빨간 ▲, 하락 파란 ▼) */
-    var dl='';
-    if(!nod&&on.daily){var d=v.daily||0;dl='<span class="dl '+(d>0?'up':d<0?'down':'zero')+'">'+(d>0?'▲':d<0?'▼':'')+fmt(Math.abs(d))+'</span>'}
-    if(on.score)head+='<span class="score">'+(nod?'-':fmt(v.mmr)+'<small>RP</small>')+dl+'</span>';
-    else if(dl)head+='<span class="score">'+dl+'</span>';
-    var s='';
-    if(!nod){
-      if(on.next){
-        var nx=nextOf(v.mmr,v.rank,v.cut,v.dcut);
-        s+=nx.top?row("최고 티어","달성"):row(nx.n+"까지",needText(nx));
-      }
-      if(on.eter){
-        s+=t.k==="eternity"?row("이터니티","달성"):row("이터니티까지",needText(toRank(v.mmr,v.cut,TOP.eternity,"")));
-      }
-    }
-    var info=(head||s)?'<div class="info'+(s?' wide':'')+'">'+head+(s?'<div class="stats">'+s+'</div>':'')+'</div>':'';
-    /* 남은 시즌 기간: 아이콘·정보 묶음 아래 진행 막대 */
-    var sea=on.season?'<div class="sea cd">'+seasonHtml(v.start,v.end)+'</div>':'';
-    var rec=nod?[]:(v.recent||[]),n=rec.length;
-    var chips=(on.recent&&n)?'<div class="chips" style="grid-template-columns:repeat('+Math.min(n,5)+','+(layout==="v"?"1fr":"34px")+')">'+rec.map(function(r){return '<span class="chip '+chipCls(r)+'">'+r+'</span>'}).join("")+'</div>':'';
-    if(!em&&!info&&!chips&&!sea)return '<div class="ov"><span class="empty">표시할 정보를 선택해 주세요</span></div>';
-    var top=(em||info)?'<div class="top">'+em+info+'</div>':'';
-    return '<div class="ov'+(layout==="v"?" v":"")+'">'+((top||sea)?'<div class="blk">'+top+sea+'</div>':'')+chips+'</div>';
-  }
-  function draw(v){
-    lastV=v;
-    var w={};for(var k in v)w[k]=v[k];
-    /* 닉네임은 조회 결과(API가 돌려준 닉네임)를 쓰고, 없을 때만 링크의 닉네임을 써요 */
-    w.nick=v.name!==undefined&&v.name!==null?v.name:curNick;
-    var h=ovHtml(w);$("#prev").innerHTML=h;$("#live").innerHTML=h;
-  }
-  function setStatus(t,e){var s=$("#status");s.textContent=t||"";s.className=e?"err":""}
-  /* 다음 갱신 시각. 오버레이 링크 화면은 조회할 때마다 3분 뒤로 정해요.
-     설정 화면 미리보기는 자동으로 다시 조회하지 않아서, 모양만 보여주도록 3분 주기로 반복해요. */
-  var nextAt=0;
-  function nextText(){
-    if(!nextAt)return "-";
-    var ms=nextAt-Date.now();
-    if(!overlayMode)ms=((ms%REFRESH_MS)+REFRESH_MS)%REFRESH_MS;
-    var s=Math.max(0,Math.ceil(ms/1000));
-    return Math.floor(s/60)+":"+z(s%60);
-  }
-  setInterval(function(){
-    if(!lastV)return;
-    var els=document.querySelectorAll(".cd");
-    if(els.length){var t=seasonHtml(lastV.start,lastV.end);els.forEach(function(el){el.innerHTML=t})}
-    var nx=document.querySelectorAll(".nx");
-    if(nx.length){var n=nextText();nx.forEach(function(el){el.textContent=n})}
-  },1000);
-
-  /* Worker 호출. HTTP 상태와 본문 code를 함께 확인하고,
-     429(요청 제한)면 Retry-After만큼 기다렸다가 한 번만 다시 시도해요. */
-  async function call(path,retried){
-    var res;
-    try{res=await fetch(API+path,{headers:{"Accept":"application/json"}})}catch(e){throw {kind:"net"}}
-    if(res.status===429){
-      if(!retried){var ra=Number(res.headers.get("Retry-After"));await sleep((ra>0&&ra<=30?ra:3)*1000);return call(path,true)}
-      throw {kind:"limit"};
-    }
-    if(res.status===401||res.status===403)throw {kind:"auth"};
-    if(res.status===404)throw {kind:"notfound"};
-    if(!res.ok)throw {kind:"http",status:res.status};
-    var d;try{d=await res.json()}catch(e){throw {kind:"http",status:res.status}}
-    if(!d||typeof d!=="object"||!("code" in d))throw {kind:"http",status:"형식"};
-    if(d.code!==200){
-      if(d.code===429)throw {kind:"limit"};
-      if(d.code===401||d.code===403)throw {kind:"auth"};
-      if(d.code===404)throw {kind:"notfound"};
-      throw {kind:"http",status:d.code};
-    }
-    return d;
-  }
-  function errText(e){
-    switch(e&&e.kind){
-      case "limit":return "API 호출 한도를 넘었어요. 잠시 후 다시 시도해 주세요.";
-      case "auth":return "조회 권한이 없어요. 허용된 사이트·닉네임인지, Worker의 API 키가 올바른지 확인해 주세요.";
-      case "notfound":return "닉네임을 찾을 수 없어요.";
-      case "net":return "조회 서버(Worker)에 연결하지 못했어요. 네트워크나 Worker 주소를 확인해 주세요.";
-      case "http":return "서버 오류가 발생했어요 (코드 "+e.status+").";
-      default:return "알 수 없는 오류가 발생했어요.";
-    }
-  }
-
-  /* 조회 1번 = Worker /overlay 1번. 경기 목록·랭크·컷 점수·시즌·일일 변화(KST) 계산은 Worker가 해요. */
-  var REFRESH_MS=180000; /* 오버레이 갱신 주기: 3분 */
-  async function fetchData(nick,count){
-    var d=await call("/overlay?nick="+encodeURIComponent(nick)+"&count="+count);
-    return {name:d.name,mmr:d.mmr,rank:d.rank,recent:d.recent||[],daily:d.daily||0,cut:d.cut,dcut:d.dcut,start:d.start,end:d.end};
-  }
-
-  var busy=false,had=false;
-  async function run(nick,count,quiet){
-    if(busy)return;busy=true;
-    if(!quiet)setStatus("조회 중이에요…");
-    var ok=false;
-    try{
-      var v=await fetchData(nick,count);
-      draw(v);had=true;ok=true;
-      setStatus("마지막 갱신 "+new Date().toLocaleTimeString("ko-KR"));
-    }catch(e){
-      var m=errText(e);setStatus(m,true);
-      if(!had)draw({err:m});
-    }
-    busy=false;
-    return ok;
-  }
-  function demo(cnt){
-    return {name:"예시닉네임",mmr:6850,rank:1123,recent:[1,3,2,7,1,4,2,5,6,2].slice(0,cnt),daily:125,cut:7337,dcut:6903,start:Date.now()-79*864e5,end:Date.now()+12*864e5+3*36e5+27e3};
-  }
-
-  if(overlayMode){
-    document.body.classList.add("overlay");
-    var show=P.get("show");
-    var keys=show!==null?show.split(","):DEF;
-    keys.forEach(function(k){on[k]=true});
-    layout=P.get("pos")==="v"?"v":"h";
-    curNick=P.get("nick")||"";
-    $("#setup").classList.add("hide");$("#live").classList.remove("hide");
-    var cnt=Number(P.get("count"))||10;
-    if(P.get("demo")){var dv=demo(cnt);if(curNick)dv.name=curNick;draw(dv)}
-    else{
-      var go=function(q){nextAt=Date.now()+REFRESH_MS;run(P.get("nick"),cnt,q)};
-      /* 3분마다 갱신 (REFRESH_MS) */
-      go(true);setInterval(function(){go(true)},REFRESH_MS);
-    }
-    return;
-  }
-
-  /* 설정 화면: 표시 항목 체크박스 */
-  OPTS.forEach(function(o){
-    var l=document.createElement("label");l.className="chk";
-    l.innerHTML='<input type="checkbox" id="o_'+o[0]+'"'+(DEF.indexOf(o[0])>=0?" checked":"")+'> '+esc(o[1]);
-    $("#opts").appendChild(l);
-  });
-  function readOpts(){
-    OPTS.forEach(function(o){on[o[0]]=$("#o_"+o[0]).checked});
-    layout=$("#pos").value;$("#pos").disabled=!on.recent;
-    if(lastV)draw(lastV);
-  }
-  $("#opts").addEventListener("change",readOpts);
-  /* 표시할 정보 모두 선택 / 모두 해제 */
-  function setAllOpts(v){OPTS.forEach(function(o){$("#o_"+o[0]).checked=v});readOpts()}
-  $("#allOn").addEventListener("click",function(){setAllOpts(true)});
-  $("#allOff").addEventListener("click",function(){setAllOpts(false)});
-  $("#pos").addEventListener("change",readOpts);
-  function selected(){return OPTS.map(function(o){return o[0]}).filter(function(k){return on[k]})}
-
-  /* 미리보기는 조회해서 받아온 데이터로만 그려요. 마지막으로 조회에 성공한 닉네임을 기억해 두고,
-     오버레이 링크도 그 닉네임으로 만들어요. */
-  var queried=null; /* {input: 입력한 닉네임, name: API가 돌려준 닉네임} */
-  $("#go").addEventListener("click",function(){
-    var nick=$("#nick").value.trim();
-    if(!nick){setStatus("닉네임을 입력해 주세요.",true);return}
-    curNick="";queried=null;$("#link").value="";
-    var b=$("#go");b.disabled=true;had=false;
-    draw({wait:"조회 중이에요…"});
-    run(nick,Number($("#count").value),false).then(function(ok){
-      b.disabled=false;
-      if(ok){queried={input:nick,name:(lastV&&lastV.name)||nick};nextAt=Date.now()+REFRESH_MS;if(lastV)draw(lastV)}
-    });
-  });
-  $("#demo").addEventListener("click",function(){
-    queried=null;$("#link").value="";
-    nextAt=Date.now()+REFRESH_MS;
-    draw(demo(Number($("#count").value)));
-    setStatus("예시 데이터예요. 오버레이 링크는 닉네임을 조회한 뒤에 만들 수 있어요.");
-  });
-  $("#mk").addEventListener("click",function(){
-    if(!queried){setStatus("먼저 닉네임을 조회해 주세요. 조회한 결과로 링크를 만들어요.",true);return}
-    if($("#nick").value.trim()!==queried.input){setStatus("닉네임이 바뀌었어요. 다시 조회한 뒤에 링크를 만들어 주세요.",true);return}
-    var nick=queried.name;
-    /* 지금 페이지 주소(?·# 앞까지)를 기준으로 링크를 만들어요 */
-    if(!/^https?:$/.test(location.protocol)){
-      $("#link").value="";
-      setStatus("이 화면에서는 오버레이 링크를 만들 수 없어요. 웹 주소로 연 페이지에서 만들어 주세요.",true);
-      return;
-    }
-    var base=location.href.split(/[?#]/)[0];
-    var u=base+"?nick="+encodeURIComponent(nick)+"&count="+$("#count").value+"&show="+selected().join(",")+"&pos="+layout+(API!==WORKER_URL?"&api="+encodeURIComponent(API):"");
-    $("#link").value=u;
-    setStatus("링크를 만들었어요. 아래 링크를 방송 프로그램의 브라우저 소스 URL에 붙여넣으세요.");
-  });
-  $("#cp").addEventListener("click",function(){
-    var t=$("#link");if(!t.value)return;t.select();
-    try{navigator.clipboard.writeText(t.value);setStatus("복사했어요.")}catch(e){document.execCommand&&document.execCommand("copy");setStatus("복사했어요.")}
-  });
-  /* 닉네임을 입력하는 것만으로는 미리보기가 바뀌지 않아요 */
-  $("#nick").addEventListener("input",function(){
-    if(queried&&$("#nick").value.trim()!==queried.input){$("#link").value="";setStatus("닉네임이 바뀌었어요. 조회를 눌러야 미리보기에 반영돼요.")}
-  });
-  $("#count").addEventListener("change",function(){
-    if(queried)setStatus("최근 판수를 바꿨어요. 다시 조회하면 미리보기에 반영돼요.");
-  });
-  readOpts();
-  draw({wait:"닉네임을 조회하면 여기에 미리보기가 나와요."});
-})();
-</script>
-</body>
+    <script src="app.js"></script>
+  </body>
 </html>
