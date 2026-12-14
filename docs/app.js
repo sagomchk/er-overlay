@@ -78,6 +78,7 @@
   let nextAt = 0; // 다음 갱신 시각
   let shown = MAX_COUNT; // 최근 순위를 몇 판까지 보여줄지 (= 가로 × 세로 칸수)
   let cols = 5; // 최근 순위 가로 칸수
+  let chipScale = 1; // 최근 순위 칸 크기 비율 (0.6~1)
 
   // ===== 공통 도구 =====
 
@@ -295,21 +296,34 @@
     fitChips($("#live"));
   }
 
-  // 오른쪽 배치일 때 최근 순위 칩을 왼쪽 정보 묶음 높이에 맞춰 키워요 (34~60px).
+  // 칩 글자 크기: 34px 칩까지는 15px 비율 그대로, 그보다 크면 글자는 천천히 커져요 (60px 칩 = 23px).
+  const chipFont = (px) => Math.round(px <= 34 ? px * 0.44 : 15 + (px - 34) * 0.3);
+
+  // 최근 순위 칸 크기.
+  // 오른쪽 배치: 왼쪽 정보 묶음 높이에 맞춘 크기(34~60px)에 칸 크기 비율(chipScale)을 곱해요.
+  // 아래 배치: 칸 너비는 그대로 두고 높이·글자만 비율대로 바꿔요.
   function fitChips(root) {
-    const blk = root.querySelector(".ov:not(.v) > .blk");
-    const chips = root.querySelector(".ov:not(.v) > .chips");
-    if (!blk || !chips) return;
+    const chips = root.querySelector(".ov > .chips");
+    if (!chips) return;
+    const vertical = chips.parentElement.classList.contains("v");
+    const blk = root.querySelector(".ov > .blk");
     const n = chips.children.length;
-    const rows = Math.ceil(n / cols);
-    const gap = 5;
-    const size = Math.floor((blk.offsetHeight - gap * (rows - 1)) / rows);
-    const px = Math.max(34, Math.min(60, size));
-    chips.style.gridTemplateColumns = `repeat(${Math.min(n, cols)},${px}px)`;
-    chips.style.gridAutoRows = `${px}px`;
-    const font = `${Math.round(px * 0.44)}px`; // 34px 칩 = 15px 글자
+    let base = 34;
+    if (!vertical && blk) {
+      const rows = Math.ceil(n / cols);
+      const gap = 5;
+      const size = Math.floor((blk.offsetHeight - gap * (rows - 1)) / rows);
+      base = Math.max(34, Math.min(60, size));
+    }
+    const px = Math.max(26, Math.round(base * chipScale)); // 너무 작아지지 않게 26px까지
+    if (!vertical) {
+      chips.style.gridTemplateColumns = `repeat(${Math.min(n, cols)},${px}px)`;
+      chips.style.gridAutoRows = `${px}px`;
+    }
+    const font = `${chipFont(px)}px`;
     [...chips.children].forEach((c) => {
-      c.style.width = c.style.height = `${px}px`;
+      if (!vertical) c.style.width = `${px}px`;
+      c.style.height = `${px}px`;
       c.style.fontSize = font;
       c.style.borderRadius = `${Math.round(px * 0.24)}px`;
     });
@@ -464,6 +478,7 @@
     const cnt = Math.min(MAX_COUNT, Number(params.get("count")) || 10);
     shown = cnt;
     cols = Math.min(5, Math.max(1, Number(params.get("cols")) || 5)); // 예전 링크는 cols가 없어서 5칸
+    chipScale = Math.min(100, Math.max(60, Number(params.get("chip")) || 100)) / 100;
     if (params.get("demo")) {
       const dv = demo(cnt);
       if (curNick) dv.name = curNick;
@@ -482,12 +497,19 @@
 
   // ===== 설정 화면: 표시할 정보 =====
 
+  // 기본 항목(DEF)은 바로 보이고, 나머지는 "추가 표시 항목"을 펼치면 보여요.
   OPTS.forEach(([key, name]) => {
     const label = document.createElement("label");
     label.className = "chk";
     label.innerHTML = `<input type="checkbox" id="o_${key}"${DEF.includes(key) ? " checked" : ""}> ${esc(name)}`;
-    $("#opts").appendChild(label);
+    $(DEF.includes(key) ? "#opts" : "#optsMore").appendChild(label);
   });
+
+  // 접혀 있어도 추가 항목이 몇 개 켜졌는지 보이게 해요.
+  function showMoreCount() {
+    const n = OPTS.filter(([key]) => !DEF.includes(key) && on[key]).length;
+    $("#moreOn").textContent = n ? `${n}개 켜짐` : "";
+  }
 
   // 체크박스·위치를 읽어 미리보기를 다시 그려요 (서버 호출 없음).
   function readOpts() {
@@ -496,7 +518,8 @@
     });
     layout = $("#pos").value;
     $("#pos").disabled = !on.recent;
-    $("#cols").disabled = $("#rows").disabled = !on.recent;
+    $("#cols").disabled = $("#rows").disabled = $("#chip").disabled = !on.recent;
+    showMoreCount();
     if (lastV) draw(lastV);
   }
 
@@ -525,6 +548,7 @@
     $("#pos").value = "h";
     $("#cols").value = 5;
     $("#rows").value = 2;
+    $("#chip").value = 100;
     readGrid();
     readOpts();
   }
@@ -532,6 +556,7 @@
   const selected = () => OPTS.map(([key]) => key).filter((key) => on[key]);
 
   $("#opts").addEventListener("change", onOptChange);
+  $("#optsMore").addEventListener("change", onOptChange);
   $("#pos").addEventListener("change", readOpts);
   $("#reset").addEventListener("click", resetOpts);
   $("#allOn").addEventListener("click", () => setAllOpts(true));
@@ -582,6 +607,13 @@
     }
   });
 
+  // 닉네임 칸에서 엔터를 누르면 조회해요. 한글 입력 중(조합 중)의 엔터는 글자 확정이라 넘겨요.
+  $("#nick").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
+    e.preventDefault();
+    if (!$("#go").disabled) $("#go").click();
+  });
+
   // 최근 순위 칸수 (가로 1~5 × 세로 1~4, 최대 20판)
   // 받아 둔 최근 순위에서 잘라 보여주기만 해서 바로 반영돼요 (서버 호출 없음).
   function readGrid() {
@@ -591,11 +623,14 @@
     $("#colsOut").textContent = cols;
     $("#rowsOut").textContent = rows;
     $("#gridOut").textContent = `${cols} × ${rows} = ${shown}판`;
+    chipScale = Number($("#chip").value) / 100;
+    $("#chipOut").textContent = `${$("#chip").value}%`;
     if (lastV) draw(lastV);
   }
 
   $("#cols").addEventListener("input", readGrid);
   $("#rows").addEventListener("input", readGrid);
+  $("#chip").addEventListener("input", readGrid);
 
   // ===== 설정 화면: 오버레이 링크 =====
 
@@ -622,6 +657,7 @@
       "nick=" + encodeURIComponent(queried.name),
       "count=" + shown,
       "cols=" + cols,
+      "chip=" + Math.round(chipScale * 100),
       "show=" + selected().join(","),
       "pos=" + layout,
     ];

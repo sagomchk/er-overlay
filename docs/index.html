@@ -50,38 +50,48 @@
               >
             </h2>
             <div class="opts" id="opts"></div>
-            <label for="pos">최근 순위 표시 위치</label>
-            <select id="pos">
-              <option value="h">오른쪽</option>
-              <option value="v">아래</option>
-            </select>
-            <label>최근 순위 칸수 <b id="gridOut" class="gout"></b></label>
-            <div class="range">
-              <span>가로</span>
-              <input
-                id="cols"
-                type="range"
-                min="1"
-                max="5"
-                step="1"
-                value="5"
-                aria-label="가로 칸수"
-              />
-              <b id="colsOut"></b>
-            </div>
-            <div class="range">
-              <span>세로</span>
-              <input
-                id="rows"
-                type="range"
-                min="1"
-                max="4"
-                step="1"
-                value="2"
-                aria-label="세로 칸수"
-              />
-              <b id="rowsOut"></b>
-            </div>
+            <details class="more">
+              <summary>추가 표시 항목 <span id="moreOn" class="moreon"></span></summary>
+              <div class="opts" id="optsMore"></div>
+              <label for="pos">최근 순위 표시 위치</label>
+              <select id="pos">
+                <option value="h">오른쪽</option>
+                <option value="v">아래</option>
+              </select>
+              <label>최근 순위 칸수 <b id="gridOut" class="gout"></b></label>
+              <div class="range">
+                <span>가로</span>
+                <input
+                  id="cols"
+                  type="range"
+                  min="1"
+                  max="5"
+                  step="1"
+                  value="5"
+                  aria-label="가로 칸수"
+                />
+                <b id="colsOut"></b>
+              </div>
+              <div class="range">
+                <span>세로</span>
+                <input
+                  id="rows"
+                  type="range"
+                  min="1"
+                  max="4"
+                  step="1"
+                  value="2"
+                  aria-label="세로 칸수"
+                />
+                <b id="rowsOut"></b>
+              </div>
+              <label for="chip">최근 순위 칸 크기 <b id="chipOut" class="gout"></b></label>
+              <div class="range">
+                <span>크기</span>
+                <input id="chip" type="range" min="60" max="100" step="5" value="100" />
+                <b></b>
+              </div>
+            </details>
           </section>
 
           <section class="panel">

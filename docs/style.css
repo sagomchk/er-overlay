@@ -291,6 +291,53 @@ button.mini.icon svg {
   height: 38px;
 }
 
+/* ===== 추가 표시 항목 (접기·펼치기) ===== */
+.more {
+  margin-top: 4px;
+  border-top: 1px dashed var(--line);
+}
+.more summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 -8px;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: var(--muted);
+  cursor: pointer;
+  list-style: none;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.more summary:hover {
+  background: var(--bg);
+  color: var(--accent);
+}
+.more[open] {
+  padding-bottom: 4px;
+}
+.more summary::-webkit-details-marker {
+  display: none;
+}
+.more summary::before {
+  content: "▸";
+  font-size: 12px;
+  transition: transform 0.15s;
+}
+.more[open] summary::before {
+  transform: rotate(90deg);
+}
+.moreon {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
 /* ===== 미리보기 무대·안내 ===== */
 .stage {
   margin-top: 14px;
