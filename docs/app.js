@@ -33,14 +33,14 @@
 
   // 티어 표: [이름, 시작RP, 디비전 폭(0=없음), 색, 아이콘 키]
   const TIERS = [
-    ["아이언", 0, 150, "#8a8d96", "iron"],
-    ["브론즈", 600, 200, "#b8793f", "bronze"],
-    ["실버", 1400, 250, "#b9c2d0", "silver"],
-    ["골드", 2400, 300, "#e3b341", "gold"],
-    ["플래티넘", 3600, 350, "#46d1b0", "platinum"],
-    ["다이아몬드", 5000, 350, "#6ea8ff", "diamond"],
-    ["메테오라이트", 6400, 300, "#b583ff", "meteorite"],
-    ["미스릴", 7600, 0, "#4de0ff", "mythril"],
+    ["아이언", 0, 150, "#9aa4b1", "iron"],
+    ["브론즈", 600, 200, "#d38a52", "bronze"],
+    ["실버", 1400, 250, "#adc0dc", "silver"],
+    ["골드", 2400, 300, "#e8b54e", "gold"],
+    ["플래티넘", 3600, 350, "#4fd1b5", "platinum"],
+    ["다이아몬드", 5000, 350, "#b7a2ec", "diamond"],
+    ["메테오라이트", 6400, 300, "#93acf5", "meteorite"],
+    ["미스릴", 7600, 0, "#6fd6ea", "mythril"],
   ];
   const DIV = ["IV", "III", "II", "I"];
 
@@ -98,8 +98,8 @@
   // 점수·순위로 티어 이름·색·아이콘 키를 정해요.
   function tierOf(mmr, rank) {
     if (mmr >= TOP.min && rank) {
-      if (rank <= TOP.eternity) return { n: "이터니티", c: "#ff5c7a", k: "eternity" };
-      if (rank <= TOP.demigod) return { n: "데미갓", c: "#ff9d4d", k: "demigod" };
+      if (rank <= TOP.eternity) return { n: "이터니티", c: "#ec4f86", k: "eternity" };
+      if (rank <= TOP.demigod) return { n: "데미갓", c: "#efd29a", k: "demigod" };
     }
     let t = TIERS[0];
     TIERS.forEach((e) => {
@@ -144,18 +144,18 @@
     return { ...toRank(mmr, dcut, TOP.demigod, "데미갓"), from: mythril };
   }
 
-  // 다음 티어까지 게이지: 지금 구간에서 얼마나 왔는지 막대 + "OO까지" + 남은 점수
-  function nextHtml(mmr, rank, cut, dcut) {
+  // 다음 티어까지: 문구 [이름, 남은 점수]와 게이지 진행률(지금 구간에서 얼마나 왔는지)
+  function nextInfo(mmr, rank, cut, dcut) {
     const nx = nextOf(mmr, rank, cut, dcut);
-    if (nx.top) return gauge(1, "이터니티까지", "0 RP");
+    if (nx.top) return { label: "이터니티까지", value: "0 RP", p: 1 };
     const span = mmr + nx.need - nx.from;
     const p = span > 0 ? Math.max(0, Math.min(1, (mmr - nx.from) / span)) : 1;
-    return gauge(p, nx.n + "까지", needText(nx));
+    return { label: nx.n + "까지", value: needText(nx), p };
   }
 
-  const gauge = (p, label, value) =>
-    `<div class="bar"><div style="width:${(p * 100).toFixed(2)}%"></div></div>` +
-    `<div class="tx"><span>${esc(label)}</span><span>${esc(value)}</span></div>`;
+  // 게이지 막대. 색은 지금 티어 색이에요.
+  const gauge = (p, color) =>
+    `<div class="bar"><div style="width:${(p * 100).toFixed(2)}%;background:${color}"></div></div>`;
 
   const needText = (nx) =>
     nx.rk && nx.need === 0 ? `순위 ${fmt(nx.rk)}위 이내` : `${fmt(nx.need)} RP`;
@@ -175,19 +175,8 @@
     return `${d}일 ${z(h)}:${z(m)}:${z(s % 60)}`;
   }
 
-  // 남은 시즌 기간: 진행 막대 + "시즌 n%" + 남은 시간.
-  // 시즌 시작일을 모르면 막대 없이 남은 시간만 보여줘요.
-  function seasonHtml(startMs, endMs) {
-    const r = remain(endMs);
-    let bar = "";
-    let pct = "";
-    if (startMs && endMs && endMs > startMs) {
-      const p = Math.max(0, Math.min(1, (Date.now() - startMs) / (endMs - startMs)));
-      bar = `<div class="bar"><div style="width:${(p * 100).toFixed(2)}%"></div></div>`;
-      pct = `<span>시즌 ${Math.floor(p * 100)}%</span>`;
-    }
-    return `${bar}<div class="tx${pct ? "" : " only"}">${pct}<span>${esc(r)}</span></div>`;
-  }
+  // 남은 시즌 기간: 남은 시간 "dd일 hh:mm:ss"만 보여줘요.
+  const seasonHtml = (endMs) => `<div class="tx only"><span>${esc(remain(endMs))}</span></div>`;
 
   // 다음 갱신까지 남은 시간 "m:ss".
   // 설정 화면 미리보기는 자동으로 다시 조회하지 않아서, 모양만 보여주도록 3분 주기로 반복해요.
@@ -248,23 +237,23 @@
       head += `<span class="score">${dl}</span>`;
     }
 
-    // 이터니티까지
+    // 이터니티까지 · 다음 티어까지 (문구)
     let s = "";
+    const nx = nod ? null : nextInfo(v.mmr, v.rank, v.cut, v.dcut);
     if (!nod && on.eter) {
       s +=
         t.k === "eternity"
           ? row("이터니티까지", "0 RP")
           : row("이터니티까지", needText(toRank(v.mmr, v.cut, TOP.eternity, "")));
     }
+    if (nx && on.next) s += row(nx.label, nx.value);
     const info =
       head || s ? `<div class="info">${head}${s ? `<div class="stats">${s}</div>` : ""}</div>` : "";
 
-    // 아이콘·정보 묶음 아래 막대: 다음 티어까지 게이지, 남은 시즌 기간
+    // 아이콘·정보 묶음 아래: 다음 티어까지 게이지(티어 색), 그 아래 남은 시즌 기간
     let sea = "";
-    if (!nod && on.next) {
-      sea += `<div class="sea nt">${nextHtml(v.mmr, v.rank, v.cut, v.dcut)}</div>`;
-    }
-    if (on.season) sea += `<div class="sea cd">${seasonHtml(v.start, v.end)}</div>`;
+    if (nx && on.next) sea += `<div class="sea nt">${gauge(nx.p, t.c)}</div>`;
+    if (on.season) sea += `<div class="sea cd">${seasonHtml(v.end)}</div>`;
 
     // 최근 순위 칩 (가로 칸수마다 줄바꿈)
     const rec = nod ? [] : (v.recent || []).slice(0, shown);
@@ -334,7 +323,7 @@
     if (!lastV) return;
     const seasons = document.querySelectorAll(".cd");
     if (seasons.length) {
-      const html = seasonHtml(lastV.start, lastV.end);
+      const html = seasonHtml(lastV.end);
       seasons.forEach((el) => {
         el.innerHTML = html;
       });
@@ -523,19 +512,11 @@
     if (lastV) draw(lastV);
   }
 
-  // 다음 티어까지와 남은 시즌 기간은 같은 자리(아래 막대)에 나와서 둘 중 하나만 켤 수 있어요.
-  const PAIR = { next: "season", season: "next" };
-
-  function onOptChange(e) {
-    const key = e.target.id.slice(2);
-    if (e.target.checked && PAIR[key]) $("#o_" + PAIR[key]).checked = false;
-    readOpts();
-  }
-
-  // 모두 선택: 짝 중에서는 다음 티어까지만 켜요.
+  // 모두 선택: 추가 표시 항목이 접혀 있으면 기본 항목만, 펼쳐져 있으면 전부 켜요.
   function setAllOpts(value) {
+    const all = $(".more").open;
     OPTS.forEach(([key]) => {
-      $("#o_" + key).checked = value && key !== "season";
+      $("#o_" + key).checked = value && (all || DEF.includes(key));
     });
     readOpts();
   }
@@ -555,8 +536,8 @@
 
   const selected = () => OPTS.map(([key]) => key).filter((key) => on[key]);
 
-  $("#opts").addEventListener("change", onOptChange);
-  $("#optsMore").addEventListener("change", onOptChange);
+  $("#opts").addEventListener("change", readOpts);
+  $("#optsMore").addEventListener("change", readOpts);
   $("#pos").addEventListener("change", readOpts);
   $("#reset").addEventListener("click", resetOpts);
   $("#allOn").addEventListener("click", () => setAllOpts(true));

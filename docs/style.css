@@ -547,9 +547,6 @@ body.overlay .stage {
   color: #c9d2ea;
   font-variant-numeric: tabular-nums;
 }
-.sea.nt .bar div {
-  background: #46d1b0;
-}
 .sea .tx.only {
   justify-content: center;
   margin-top: 0;
