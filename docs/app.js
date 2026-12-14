@@ -175,8 +175,9 @@
     return `${d}일 ${z(h)}:${z(m)}:${z(s % 60)}`;
   }
 
-  // 남은 시즌 기간: 남은 시간 "dd일 hh:mm:ss"만 보여줘요.
-  const seasonHtml = (endMs) => `<div class="tx only"><span>${esc(remain(endMs))}</span></div>`;
+  // 남은 시즌 기간: 왼쪽 "남은 기간", 오른쪽 "dd일 hh:mm:ss"
+  const seasonHtml = (endMs) =>
+    `<div class="tx"><span>남은 기간</span><span>${esc(remain(endMs))}</span></div>`;
 
   // 다음 갱신까지 남은 시간 "m:ss".
   // 설정 화면 미리보기는 자동으로 다시 조회하지 않아서, 모양만 보여주도록 3분 주기로 반복해요.
