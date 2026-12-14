@@ -635,14 +635,15 @@
       return;
     }
     const base = location.href.split(/[?#]/)[0];
-    const query = [
-      "nick=" + encodeURIComponent(queried.name),
-      "count=" + shown,
-      "cols=" + cols,
-      "chip=" + Math.round(chipScale * 100),
-      "show=" + selected().join(","),
-      "pos=" + layout,
-    ];
+    const query = ["nick=" + encodeURIComponent(queried.name), "show=" + selected().join(",")];
+    // 최근 순위 설정은 최근 순위를 켰고 기본값(가로 5 × 세로 2, 100%, 오른쪽)과 다를 때만 넣어요.
+    // 오버레이 화면은 값이 없으면 count 10, cols 5, chip 100, pos h로 읽어요.
+    if (on.recent) {
+      if (shown !== 10) query.push("count=" + shown);
+      if (cols !== 5) query.push("cols=" + cols);
+      if (chipScale !== 1) query.push("chip=" + Math.round(chipScale * 100));
+      if (layout !== "h") query.push("pos=" + layout);
+    }
     if (API !== WORKER_URL) query.push("api=" + encodeURIComponent(API));
     $("#link").value = base + "?" + query.join("&");
     setStatus("링크를 만들었어요. 아래 링크를 방송 프로그램의 브라우저 소스 URL에 붙여넣으세요.");
